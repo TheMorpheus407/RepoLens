@@ -1027,8 +1027,6 @@ Custom investigations reuse their saved IDs only when category, extracted prompt
 
 Resume **reuses the same `logs/<run-id>/` directory** — it does not create a new sibling run. Lenses that already finished are recorded in `logs/<run-id>/.completed` and are skipped on resume; only unfinished and rate-limited lenses run again. You can **narrow a resume** by adding `--focus <lens-id>` or `--domain <domain-id>`: only those lenses run, and their results merge into the same run rather than starting a fresh directory.
 
-A failed lens callback or parallel collection leaves its round incomplete even if failure markers or summary writes cannot be saved. Already launched workers are drained; a resumed run skips completed lenses. If the detailed stop reason could not be saved, the attempt reports `lens-execution-failed`. A prompt-render abort-marker write failure is logged explicitly and never authorizes an agent call or round completion.
-
 ```bash
 # Resume a run but only re-run the injection lens; results merge into <run-id>
 ./repolens.sh --project ~/app --agent claude --resume <run-id> --focus injection

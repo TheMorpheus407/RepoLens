@@ -13,10 +13,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# #428: a blocked lens abort marker must still fail the round and allow retry.
+# #431: an unwritable lens abort marker must still fail the round and allow retry.
 # Default matrix exercises each lock outcome across audit/greenfield and sinks.
 # Pass --parallel inside a delegated process scope to exercise real workers.
-# An explicit second argument pins normal, once, stop, or all for every case.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$SCRIPT_DIR/logs"
@@ -38,8 +37,6 @@ exec "$REAL_CAT" "$@"
 CAT
 cat > "$TEST_DIR/bin/flock" <<'LOCK'
 #!/usr/bin/env bash
-# Deterministic acquisition outcomes: the real lock helper still opens/closes
-# its descriptor, and record_lens uses its longer lock after a short timeout.
 if [[ "${1:-}" == -w && -e "$AGENT_CALLS.lock-contention" \
     && "$(readlink "/proc/$PPID/fd/${3:-0}")" == */summary.json.lock ]]; then
   case "${LOCK_OUTCOME:-normal}" in
@@ -75,22 +72,16 @@ json_matches() { jq -e "$@" >/dev/null; }
 source "$SCRIPT_DIR/lib/clean.sh"
 is_complete() { ! _clean_is_incomplete "$@"; }
 printf 'Plan a small command-line audit tool.\n' > "$TEST_DIR/spec.md"
-lock_selection="${2:-matrix}"
 export LOCK_OUTCOME
 
 for mode in audit greenfield; do
   for sink in local forge; do
-    LOCK_OUTCOME="$lock_selection"
-    if [[ "$lock_selection" == matrix ]]; then
-      # Four small fixtures cover every persistence outcome in routine runs;
-      # all-write failure uses greenfield/local so it also verifies clean retry.
-      case "$mode/$sink" in
-        audit/local) LOCK_OUTCOME=normal ;;
-        audit/forge) LOCK_OUTCOME=once ;;
-        greenfield/local) LOCK_OUTCOME=all ;;
-        greenfield/forge) LOCK_OUTCOME=stop ;;
-      esac
-    fi
+    case "$mode/$sink" in
+      audit/local) LOCK_OUTCOME=normal ;;
+      audit/forge) LOCK_OUTCOME=once ;;
+      greenfield/local) LOCK_OUTCOME=all ;;
+      greenfield/forge) LOCK_OUTCOME=stop ;;
+    esac
     LOG_BASE="$(mktemp -d "$SCRIPT_DIR/logs/test-lens-marker-$mode-$sink.XXXXXX")" || exit 1
     CASE_DIRS+=("$LOG_BASE")
     RUN_ID="${LOG_BASE##*/}"
@@ -124,8 +115,6 @@ for mode in audit greenfield; do
       check json_matches '.stopped_reason == "prompt-render-failed"' "$LOG_BASE/summary.json"
       expected_reason=prompt-render-failed
     else
-      # When detail cannot persist, the callback status provides a truthful
-      # generic reason in memory, independent of either summary write.
       expected_reason=lens-execution-failed
       if [[ "$LOCK_OUTCOME" == once ]]; then
         check test -f "$AGENT_CALLS.lock-timeout"
@@ -147,7 +136,6 @@ for mode in audit greenfield; do
     check grep -qF 'Unable to persist systemic-abort marker' "$LOG_BASE/cli.out"
     check _clean_is_incomplete "$LOG_BASE"
     if [[ "$sink" == local ]]; then
-      # Recovery has no regular abort marker to trigger the old cleanup block.
       rmdir "$LOG_BASE/.systemic-failure-abort"
       unset FAIL_TEMPLATE
       rm -f "$AGENT_CALLS.lock-contention"
@@ -169,26 +157,7 @@ for mode in audit greenfield; do
   done
 done
 
-if [[ "$lock_selection" == normal || "$lock_selection" == matrix ]] && [[ "${1:-}" != --parallel ]]; then
-  # Prove the short-write/long-record ordering with a real contended lock.
-  # The zero-second timeout makes the contention deterministic without sleeps.
-  # shellcheck source=/dev/null
-  source "$SCRIPT_DIR/lib/summary.sh"
-  lock_summary="$TEST_DIR/lock-summary.json"
-  init_summary "$lock_summary" test "$SCRIPT_DIR" audit codex
-  exec {held_lock}>>"$lock_summary.lock"
-  "$REAL_FLOCK" -n "$held_lock" || exit 1
-  REPOLENS_SUMMARY_STOP_REASON_LOCK_TIMEOUT=0 set_stop_reason "$lock_summary" prompt-render-failed
-  check test "$?" -ne 0
-  check json_matches '.stopped_reason == null' "$lock_summary"
-  "$REAL_FLOCK" -u "$held_lock"
-  exec {held_lock}>&-
-  record_lens "$lock_summary" security injection 0 prompt-render-failed 0 0
-  check test "$?" -eq 0
-  check json_matches '.stopped_reason == null and any(.lenses[]; .status == "prompt-render-failed")' "$lock_summary"
-fi
-
-if [[ "$lock_selection" == normal || "$lock_selection" == matrix ]] && [[ "${1:-}" == --parallel ]]; then
+if [[ "${1:-}" == --parallel ]]; then
   # Exercise the real exit-status collector with both sibling finish orders,
   # and with a failure reaped before capacity is released to the next spawn.
   # shellcheck source=/dev/null

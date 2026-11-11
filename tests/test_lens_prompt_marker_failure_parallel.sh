@@ -19,4 +19,4 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$SCRIPT_DIR/lib/process_scope.sh"
 source "$SCRIPT_DIR/tests/process_scope_test_support.sh"
 require_process_scopes
-exec bash "$SCRIPT_DIR/tests/test_lens_prompt_marker_failure.sh" --parallel matrix
+exec bash "$SCRIPT_DIR/tests/test_lens_prompt_marker_failure.sh" --parallel
