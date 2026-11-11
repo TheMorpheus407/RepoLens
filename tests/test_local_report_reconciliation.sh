@@ -17,7 +17,8 @@
 # shellcheck disable=SC2034,SC2329 # Production functions consume fixture globals.
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FIXTURE="$(mktemp -d)"
+# Escaped link labels must not affect checks of the destination.
+FIXTURE="$(mktemp -d "${TMPDIR:-/tmp}/repolens-report_links.XXXXXX")"
 trap 'rm -rf -- "$FIXTURE"' EXIT
 for lib in core summary rounds ledger synthesize verify local-dedupe human_review artifacts branch-scope; do
   # shellcheck source=/dev/null
@@ -323,12 +324,12 @@ case_manifest_metadata() (
       ;;
     links|links-relative|links-project)
       jq -se --arg path "$canonical" '.[0].markdown_path == $path' "$registry" >/dev/null
-      grep -Fq "[$canonical]($canonical)" "$LOG_BASE/final/TODO.md"
-      grep -Fq "[$canonical]($canonical)" "$LOG_BASE/final/HUMAN_REVIEW.md"
+      grep -Fq "]($canonical)" "$LOG_BASE/final/TODO.md"
+      grep -Fq "]($canonical)" "$LOG_BASE/final/HUMAN_REVIEW.md"
       if [[ "$field" == links-relative || "$field" == links-project ]]; then
         jq -se '.[0].source_finding_paths == ["canonical.md"]' "$registry" >/dev/null
         jq -se --arg path "$contributor" '.[0].also_reported_by == [{domain:"networking",lens:"tls-config",markdown_path:$path}]' "$registry" >/dev/null
-        grep -Fq "[$contributor]($contributor)" "$LOG_BASE/final/DUPLICATES.md"
+        grep -Fq "]($contributor)" "$LOG_BASE/final/DUPLICATES.md"
         # Link normalization belongs to the derived registry; keep synthesis
         # provenance as originally recorded.
         jq -e '.[0].also_reported_by[0].markdown_path == "contributor.md" and .[1].source_finding_paths == ["contributor.md"]' "$LOG_BASE/final/manifest.json" >/dev/null
