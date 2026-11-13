@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
-- Log lens prompt-render abort-marker write failures and add sequential/parallel regression coverage for failure reporting and resume across local and forge modes (#431).
+- Log lens prompt-render abort-marker write failures (#431).
 
 - Allocate the task-hours test run directory with `mktemp` and arm its cleanup only after allocation succeeds, so the test can no longer delete a pre-existing run directory with a similar name (#430).
 
