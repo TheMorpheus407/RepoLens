@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Preserve meta prompt failure details when diagnostic writes fail, and restore lens completion tracking before the between-round handoff (#432).
+
 - Log lens prompt-render abort-marker write failures (#431).
 
 - Allocate the task-hours test run directory with `mktemp` and arm its cleanup only after allocation succeeds, so the test can no longer delete a pre-existing run directory with a similar name (#430).

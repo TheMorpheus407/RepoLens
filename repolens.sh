@@ -1981,12 +1981,16 @@ resolve_why_stopped() {
     printf 'agent-no-progress'
     return 0
   fi
+  reason="${ROUNDS_FAILURE_REASON:-}"
+  if [[ -n "$reason" ]]; then
+    printf '%s' "$reason"
+    return 0
+  fi
   if [[ -f "$LOG_BASE/.systemic-failure-abort" ]]; then
     printf 'systemic-failure'
     return 0
   fi
-  reason="${ROUNDS_FAILURE_REASON:-}"
-  if [[ -z "$reason" && "${RUN_ROUNDS_RC:-0}" -ne 0 ]]; then
+  if [[ "${RUN_ROUNDS_RC:-0}" -ne 0 ]]; then
     reason="run-execution-failed"
   fi
   printf '%s' "$reason"
