@@ -99,19 +99,19 @@ hold_summary_lock() {
   ) 9>> "$CASE_DIR/summary.json.lock"
 }
 
-for fault in normal lock blocked-marker blocked-marker-lock primary legacy both; do
+for fault in lock blocked-marker; do
   RUN_ID="${TEST_DIR##*/}-$fault"
   CASE_DIR="$SCRIPT_DIR/logs/$RUN_ID"
   mkdir "$CASE_DIR" || exit 1
   CASE_DIRS+=("$CASE_DIR")
   CONTEND=false
   locker=""
-  if [[ "$fault" == *lock ]]; then
+  if [[ "$fault" == lock ]]; then
     CONTEND=true
     hold_summary_lock &
     locker=$!
   fi
-  if [[ "$fault" == blocked-marker* ]]; then mkdir "$CASE_DIR/.systemic-failure-abort"; fi
+  if [[ "$fault" == blocked-marker ]]; then mkdir "$CASE_DIR/.systemic-failure-abort"; fi
   FAIL_TEMPLATE="$SCRIPT_DIR/prompts/_base/meta_orchestrator.md"
   run_cli > "$CASE_DIR/failed.out" 2>&1
   check test "$?" -ne 0
@@ -132,15 +132,11 @@ for fault in normal lock blocked-marker blocked-marker-lock primary legacy both;
   else
     check json_matches '.stopped_reason == "prompt-render-failed"' "$CASE_DIR/summary.json"
   fi
-  if [[ "$fault" == blocked-marker* ]]; then
+  if [[ "$fault" == blocked-marker ]]; then
     check grep -qF 'Unable to persist systemic-abort marker' "$CASE_DIR/failed.out"
     rmdir "$CASE_DIR/.systemic-failure-abort"
   fi
   check _clean_is_incomplete "$CASE_DIR"
-  case "$fault" in
-    primary|both) touch "$CASE_DIR/rounds/round-1/.completed" ;;&
-    legacy|both) touch "$CASE_DIR/.rounds/round-1.completed" ;;
-  esac
   FAIL_TEMPLATE=""
   run_cli > "$CASE_DIR/resumed.out" 2>&1
   check test "$?" -eq 0

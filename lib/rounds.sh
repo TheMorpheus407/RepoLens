@@ -3558,18 +3558,15 @@ run_rounds() {
 
     build_round_digest "$current_round_dir" "${active_lens_list[@]}"
     round_rc=$?
+    _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
     if (( round_rc != 0 )); then
-      _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
       return "$round_rc"
     fi
 
     if abort_reason="$(_rounds_agent_abort_reason)"; then
       set_stop_reason "$SUMMARY_FILE" "$abort_reason"
-      _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
       return 1
     fi
-
-    _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
 
     if (( round < rounds_total )); then
       META_ORCH_SATURATED=0
