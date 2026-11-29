@@ -310,7 +310,7 @@ echo "=== Timeout watchdog regressions ==="
 assert_count_at_least \
   "lib/core.sh wraps each agent branch with timeout(1) kill-after grace (>=5 call sites)" \
   "$CORE" \
-  '^[[:space:]]*timeout[[:space:]]+--kill-after="\$\{kill_grace_secs\}s"[[:space:]]+"\$\{timeout_secs\}s"' \
+  '^[[:space:]]*agent_timeout[[:space:]]+--kill-after="\$\{kill_grace_secs\}s"[[:space:]]+"\$\{timeout_secs\}s"' \
   5
 
 assert_match \
@@ -471,6 +471,18 @@ SH
     run_agent codex "Prompt text" "$PROJECT" >/dev/null 2>&1
   run_agent_timeout_args="$(head -1 "$TIMEOUT_MARKER" 2>/dev/null || true)"
   assert_eq "run_agent without explicit timeout honors agent-specific Codex override" "--kill-after=30s 7s" "$run_agent_timeout_args"
+
+  # Ubuntu 26.04: uutils `timeout` beside GNU's `gnutimeout` in the same directory.
+  SYSTEM_BIN="$TMPDIR/system-bin"
+  mkdir -p "$SYSTEM_BIN"
+  printf '#!/usr/bin/env bash\necho uutils >> "$FAKE_TIMEOUT_MARKER"\n' > "$SYSTEM_BIN/timeout"
+  printf '#!/usr/bin/env bash\necho gnu >> "$FAKE_TIMEOUT_MARKER"\n' > "$SYSTEM_BIN/gnutimeout"
+  chmod +x "$SYSTEM_BIN/timeout" "$SYSTEM_BIN/gnutimeout"
+  : > "$TIMEOUT_MARKER"
+  PATH="$SYSTEM_BIN:$PATH" \
+    FAKE_TIMEOUT_MARKER="$TIMEOUT_MARKER" \
+    run_agent codex "Prompt text" "$PROJECT" 7 >/dev/null 2>&1
+  assert_eq "run_agent prefers GNU gnutimeout over the uutils timeout beside it" "gnu" "$(cat "$TIMEOUT_MARKER")"
 
   : > "$TIMEOUT_MARKER"
   OUT_FILE="$TMPDIR/run.log"

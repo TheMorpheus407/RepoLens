@@ -459,7 +459,9 @@ run_meta_orchestrator() {
       return "${REPOLENS_INTERRUPT_EXIT_CODE:-130}"
     fi
     _rounds_meta_warn "Unable to compose meta-orchestrator prompt from $template_file"
-    printf '%s\n' 'prompt-render-failed' > "$LOG_BASE/.systemic-failure-abort"
+    if ! printf '%s\n' 'prompt-render-failed' > "$LOG_BASE/.systemic-failure-abort"; then
+      _rounds_meta_warn "Unable to persist systemic-abort marker"
+    fi
     ROUNDS_FAILURE_REASON="prompt-render-failed"
     _rounds_record_execution_failure
     if [[ "${REPOLENS_FINAL_STATE:-finished}" != "interrupted" ]]; then
@@ -3556,14 +3558,13 @@ run_rounds() {
 
     build_round_digest "$current_round_dir" "${active_lens_list[@]}"
     round_rc=$?
+    _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
     if (( round_rc != 0 )); then
-      _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
       return "$round_rc"
     fi
 
     if abort_reason="$(_rounds_agent_abort_reason)"; then
       set_stop_reason "$SUMMARY_FILE" "$abort_reason"
-      _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
       return 1
     fi
 
@@ -3572,20 +3573,17 @@ run_rounds() {
       run_meta_orchestrator "$round" "$((round + 1))"
       round_rc=$?
       if (( round_rc != 0 )); then
-        _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
         return "$round_rc"
       fi
     fi
 
     if abort_reason="$(_rounds_agent_abort_reason)"; then
       set_stop_reason "$SUMMARY_FILE" "$abort_reason"
-      _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
       return 1
     fi
 
     mark_round_completed "$round"
     round_rc=$?
-    _rounds_restore_completed_lenses_file "$had_completed_lenses_file" "$original_completed_lenses_file"
     if (( round_rc != 0 )); then
       return "$round_rc"
     fi

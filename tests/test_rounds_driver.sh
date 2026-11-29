@@ -250,6 +250,7 @@ reset_case() {
   RUN_LENS_SKIPS=()
   REMOTE_CHECK_CALLS=()
   META_CALLS=()
+  META_COMPLETION_FILES=()
   INIT_PARALLEL_CALLS=()
   SPAWN_CALLS=()
   WAIT_ALL_CALLS=()
@@ -279,6 +280,7 @@ run_lens() {
 run_meta_orchestrator() {
   local round="$1" next_round="$2"
   META_CALLS+=("$round->$next_round")
+  META_COMPLETION_FILES+=("${completed_lenses_file-unset}")
   return "$META_RC"
 }
 
@@ -698,6 +700,7 @@ assert_eq "meta-orchestrator failure stops before round 2 dispatch" \
           "security/injection quality/dead-code" \
           "$(join_by " " "${RUN_LENS_CALLS[@]}")"
 assert_eq "meta-orchestrator is called once before failure" "1->2" "$(join_by " " "${META_CALLS[@]}")"
+assert_eq "meta failure sees the caller's completion binding" "$LOG_BASE/.completed" "${META_COMPLETION_FILES[0]}"
 assert_eq "meta-orchestrator failure leaves round incomplete" "" "$(join_by " " "${MARKED_ROUNDS[@]}")"
 
 echo ""
@@ -764,6 +767,7 @@ unset completed_lenses_file
 run_rounds 2 LENSES
 rc=$?
 assert_eq "unset multi-round completed_lenses_file run exits successfully" "0" "$rc"
+assert_eq "meta sees an originally unset completion binding" "unset" "${META_COMPLETION_FILES[0]}"
 assert_eq "unset multi-round completed_lenses_file run dispatches both rounds" \
           "security/injection quality/dead-code security/injection quality/dead-code" \
           "$(join_by " " "${RUN_LENS_CALLS[@]}")"

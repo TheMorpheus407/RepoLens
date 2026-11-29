@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Use GNU `gnutimeout` for agent timeouts on Ubuntu 26.04+, whose default uutils `timeout` sends the kill-grace SIGKILL only to the agent and left its TERM-ignoring child processes running.
+
+- Preserve meta prompt failure details when diagnostic writes fail, and restore lens completion tracking before the between-round handoff (#432).
+
+- Log lens prompt-render abort-marker write failures (#431).
+
+- Allocate the task-hours test run directory with `mktemp` and arm its cleanup only after allocation succeeds, so the test can no longer delete a pre-existing run directory with a similar name (#430).
+
 - Preserve local finding file permissions, including special mode bits, when dedupe rewrites metadata and receipts, using GNU/BSD-compatible mode copying; leave the original unchanged if mode lookup or application fails (#568).
 
 - Restore the saved polish issue limit on resume unless an explicit replacement is supplied, preventing previously withheld shortlists from exceeding the run cap (repolens-r18-p4-2).

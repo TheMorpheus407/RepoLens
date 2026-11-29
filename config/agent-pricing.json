@@ -1,6 +1,6 @@
 {
   "_comment": "USD per 1M tokens. Update when model pricing changes. 'agent_default_model' maps --agent values to a model id in 'models'. <agent>/<model> for claude/codex/antigravity/copilot parses the <model> segment and looks it up in 'models'; an unknown model buckets by keyword into generic-flash/pro/premium-default (opencode/<model> keeps its opencode-default fallback). Cursor and cursor/<model>, as well as cursor-ide, always use the authenticated Cursor subscription marker instead of API-token pricing.",
-  "updated_at": "2026-08-16",
+  "updated_at": "2026-11-29",
   "models": {
     "claude-sonnet-4-5": {
       "label": "Claude Sonnet 4.5",

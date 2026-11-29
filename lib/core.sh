@@ -456,6 +456,22 @@ resolve_lens_max_wall() {
   printf '%s\n' "$((10#$value))"
 }
 
+# Usage: agent_timeout <timeout(1) arguments...>
+#
+# GNU timeout sends the --kill-after SIGKILL to the agent's whole process group.
+# The uutils timeout that Ubuntu 26.04 installs as `timeout` kills only the agent
+# and leaves TERM-ignoring descendants running; Ubuntu keeps GNU's beside it as
+# `gnutimeout`. A timeout earlier on PATH than the system one is used as is.
+agent_timeout() {
+  local timeout_cmd gnu_cmd
+  timeout_cmd="$(type -P timeout)" || true
+  gnu_cmd="$(type -P gnutimeout)" || true
+  if [[ -n "$gnu_cmd" && "${gnu_cmd%/*}" == "${timeout_cmd%/*}" ]]; then
+    timeout_cmd="$gnu_cmd"
+  fi
+  "${timeout_cmd:-timeout}" "$@"
+}
+
 # Usage: run_agent <agent> <prompt> <project_path> [timeout_secs] [kill_grace_secs] [envelope_file]
 #
 # Executes the given agent inside the target repository directory.
@@ -506,7 +522,7 @@ run_agent() {
         fi
         local raw raw_json rc
         raw="$(
-          timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" claude --dangerously-skip-permissions "${claude_model_args[@]+"${claude_model_args[@]}"}" --output-format json -p "$prompt" 2>&1
+          agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" claude --dangerously-skip-permissions "${claude_model_args[@]+"${claude_model_args[@]}"}" --output-format json -p "$prompt" 2>&1
         )"
         rc=$?
 
@@ -527,32 +543,32 @@ run_agent() {
         return "$rc"
         ;;
       codex)
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo "$prompt"
         ;;
       codex/*)
         # `codex exec -m <model>` is the proven model-selection flag (the spark
         # preset below already uses -m), so codex/<model> reuses it (issue #384).
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo -m "${agent#codex/}" "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo -m "${agent#codex/}" "$prompt"
         ;;
       spark|sparc)
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo -m gpt-5.3-codex-spark -c reasoning_effort="xhigh" "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" codex exec --yolo -m gpt-5.3-codex-spark -c reasoning_effort="xhigh" "$prompt"
         ;;
       opencode)
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" opencode run --auto "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" opencode run --auto "$prompt"
         ;;
       opencode/*)
         local opencode_model="${agent#opencode/}"
         # Auto-approve external output-directory writes in headless runs.
         # OpenCode still enforces explicit permission denials.
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" opencode run --auto -m "$opencode_model" "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" opencode run --auto -m "$opencode_model" "$prompt"
         ;;
       antigravity)
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" agy --dangerously-skip-permissions -p "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" agy --dangerously-skip-permissions -p "$prompt"
         ;;
       antigravity/*)
         # antigravity/<model> selects a model via `agy --model <model>` (issue
         # #384), keeping the autonomy + headless -p flags proven by #383.
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" agy --dangerously-skip-permissions --model "${agent#antigravity/}" -p "$prompt"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" agy --dangerously-skip-permissions --model "${agent#antigravity/}" -p "$prompt"
         ;;
       cursor|cursor/*)
         # Cursor's text format is a progress stream, not the assistant's final
@@ -571,7 +587,7 @@ run_agent() {
           return 1
         }
         cursor_raw="$(
-          timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" \
+          agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" \
             cursor-agent --force --print --output-format json \
             "${cursor_model_args[@]+"${cursor_model_args[@]}"}" "$prompt" \
             2>"$cursor_stderr_file"
@@ -627,7 +643,7 @@ run_agent() {
         if [[ "$agent" == copilot/* ]]; then
           copilot_model_args=(--model "${agent#copilot/}")
         fi
-        timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" gh copilot -- -p "$prompt" --allow-all-tools --allow-all-paths --allow-all-urls --no-ask-user --no-color -s "${copilot_model_args[@]+"${copilot_model_args[@]}"}"
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" gh copilot -- -p "$prompt" --allow-all-tools --allow-all-paths --allow-all-urls --no-ask-user --no-color -s "${copilot_model_args[@]+"${copilot_model_args[@]}"}"
         ;;
       *)
         die "Internal error: unsupported agent '$agent'"

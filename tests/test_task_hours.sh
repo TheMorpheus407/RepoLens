@@ -18,10 +18,13 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$SCRIPT_DIR/lib/template.sh"
-TEST_DIR="$(mktemp -d)"
-RUN_ID="test-task-hours-$$"
-trap 'rm -rf "$TEST_DIR" "$SCRIPT_DIR/logs/$RUN_ID"' EXIT
-mkdir -p "$TEST_DIR/bin" "$SCRIPT_DIR/logs/$RUN_ID"
+TEST_DIR="$(mktemp -d)" || exit 1
+trap 'rm -rf "$TEST_DIR"' EXIT
+mkdir -p "$SCRIPT_DIR/logs" || exit 1
+RUN_DIR="$(mktemp -d "$SCRIPT_DIR/logs/test-task-hours.XXXXXX")" || exit 1
+trap 'rm -rf "$TEST_DIR" "$RUN_DIR"' EXIT
+RUN_ID="${RUN_DIR##*/}"
+mkdir -p "$TEST_DIR/bin"
 printf '#!/usr/bin/env bash\nexit 99\n' > "$TEST_DIR/bin/claude"
 chmod +x "$TEST_DIR/bin/claude"
 export PATH="$TEST_DIR/bin:$PATH"
@@ -101,11 +104,11 @@ check contains "$output" 'Task scope: up to 1 human implementation hour(s)'
 output="$(run_preview --task-hours 6)"
 check test "$?" -eq 0
 check contains "$output" 'Task scope: up to 6 human implementation hour(s)'
-check test "$(cat "$SCRIPT_DIR/logs/$RUN_ID/task-hours")" = 6
+check test "$(cat "$RUN_DIR/task-hours")" = 6
 output="$(run_preview)"
 check test "$?" -eq 0
 check contains "$output" 'Task scope: up to 6 human implementation hour(s)'
-printf 'invalid\n' > "$SCRIPT_DIR/logs/$RUN_ID/task-hours"
+printf 'invalid\n' > "$RUN_DIR/task-hours"
 output="$(run_preview)"
 check test "$?" -ne 0
 check contains "$output" 'Persisted task hours must be a positive integer'
