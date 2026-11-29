@@ -26,6 +26,8 @@ for lib in core summary rounds ledger synthesize verify local-dedupe human_revie
 done
 log_info() { :; }
 log_warn() { printf '%s\n' "$*" >&2; }
+# Report writers percent-encode each path segment of a link destination.
+link_destination() { jq -rn --arg p "$1" '$p | split("/") | map(@uri) | join("/")'; }
 optional_local_finalization() {
   # Execute the current main's actual dedupe, registry and report orchestration.
   # The non-local hook initializes readiness before this local-only slice.
@@ -323,13 +325,16 @@ case_manifest_metadata() (
       grep -q 'networking/tls-config' "$LOG_BASE/final/DUPLICATES.md"
       ;;
     links|links-relative|links-project)
+      local canonical_link contributor_link
+      canonical_link="$(link_destination "$canonical")"
+      contributor_link="$(link_destination "$contributor")"
       jq -se --arg path "$canonical" '.[0].markdown_path == $path' "$registry" >/dev/null
-      grep -Fq "]($canonical)" "$LOG_BASE/final/TODO.md"
-      grep -Fq "]($canonical)" "$LOG_BASE/final/HUMAN_REVIEW.md"
+      grep -Fq "]($canonical_link)" "$LOG_BASE/final/TODO.md"
+      grep -Fq "]($canonical_link)" "$LOG_BASE/final/HUMAN_REVIEW.md"
       if [[ "$field" == links-relative || "$field" == links-project ]]; then
         jq -se '.[0].source_finding_paths == ["canonical.md"]' "$registry" >/dev/null
         jq -se --arg path "$contributor" '.[0].also_reported_by == [{domain:"networking",lens:"tls-config",markdown_path:$path}]' "$registry" >/dev/null
-        grep -Fq "]($contributor)" "$LOG_BASE/final/DUPLICATES.md"
+        grep -Fq "]($contributor_link)" "$LOG_BASE/final/DUPLICATES.md"
         # Link normalization belongs to the derived registry; keep synthesis
         # provenance as originally recorded.
         jq -e '.[0].also_reported_by[0].markdown_path == "contributor.md" and .[1].source_finding_paths == ["contributor.md"]' "$LOG_BASE/final/manifest.json" >/dev/null

@@ -18,6 +18,11 @@
 # Pass --parallel inside a delegated process scope to exercise real workers.
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The flock shim finds the summary lock through /proc/<pid>/fd.
+if [[ ! -d "/proc/$$/fd" ]]; then
+  echo "SKIP: /proc/<pid>/fd unavailable; the summary-lock outcomes cannot be injected"
+  exit 0
+fi
 mkdir -p "$SCRIPT_DIR/logs"
 TEST_DIR="$(mktemp -d "$SCRIPT_DIR/logs/test-lens-marker.XXXXXX")" || exit 1
 CASE_DIRS=()
