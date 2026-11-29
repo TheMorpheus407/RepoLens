@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- Use GNU `gnutimeout` for agent timeouts on Ubuntu 26.04+, whose default uutils `timeout` sends the kill-grace SIGKILL only to the agent and left its TERM-ignoring child processes running.
+
 - Preserve meta prompt failure details when diagnostic writes fail, and restore lens completion tracking before the between-round handoff (#432).
 
 - Log lens prompt-render abort-marker write failures (#431).
