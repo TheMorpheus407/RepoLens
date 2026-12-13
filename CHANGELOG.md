@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- `--agent pi` / `--agent pi/<model>`: native support for the [pi coding agent](https://pi.dev). RepoLens drives it non-interactively with `pi -p --mode text --no-session --no-approve -- "<prompt>"` (plain-text output for the DONE-streak detector, no saved sessions, and project-local `.pi/` resources of the audited repository ignored). `pi/<model>` adds `--model <model>` and accepts pi's `provider/id[:thinking]` form; the provider prefix and thinking suffix are stripped for cost estimation, and bare `pi` is priced as a Sonnet-class `pi-default`. New `REPOLENS_AGENT_TIMEOUT_PI` sets a pi-specific timeout, and both forms are valid `--agent-override` targets.
+
 ### Fixed
 
 - Use GNU `gnutimeout` for agent timeouts on Ubuntu 26.04+, whose default uutils `timeout` sends the kill-grace SIGKILL only to the agent and left its TERM-ignoring child processes running.

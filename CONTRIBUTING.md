@@ -283,7 +283,7 @@ To contribute to RepoLens, you need:
 - **jq** — for JSON processing
 - **Python 3** — for stable Unicode finding identities, atomic triage report replacement and process containment
 - **git** — for repository operations
-- At least one supported **agent CLI** (`claude`, `codex`, `opencode`, `sparc`, `antigravity`, or `copilot`)
+- At least one supported **agent CLI** (`claude`, `codex`, `opencode`, `sparc`, `antigravity`, `copilot`, or `pi`)
 
 ## Code of Conduct
 
