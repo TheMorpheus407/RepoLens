@@ -278,8 +278,8 @@ require_cmd() {
 validate_agent() {
   local agent="$1"
   case "$agent" in
-    claude|codex|spark|sparc|opencode|antigravity|cursor|cursor-ide|copilot) ;;
-    claude/*|codex/*|opencode/*|antigravity/*|cursor/*|copilot/*)
+    claude|codex|spark|sparc|opencode|antigravity|cursor|cursor-ide|copilot|pi) ;;
+    claude/*|codex/*|opencode/*|antigravity/*|cursor/*|copilot/*|pi/*)
       # <agent>/<model> targets a specific model on the CLI (issue #384). The
       # empty-model guard mirrors the original opencode/* one so a trailing slash
       # (a typo) never silently routes to a blank model.
@@ -290,7 +290,7 @@ validate_agent() {
       # /model suffix would fight the preset, so it is rejected with a hint.
       die "Invalid agent: $agent (spark/sparc are fixed presets; use codex/<model> to target a specific model)"
       ;;
-    *) die "Invalid agent: $agent (expected claude, codex, spark/sparc, cursor, cursor-ide, opencode, antigravity, copilot, or <agent>/<model> for claude/codex/cursor/opencode/antigravity/copilot)" ;;
+    *) die "Invalid agent: $agent (expected claude, codex, spark/sparc, cursor, cursor-ide, opencode, antigravity, copilot, pi, or <agent>/<model> for claude/codex/cursor/opencode/antigravity/copilot/pi)" ;;
   esac
 }
 
@@ -308,6 +308,7 @@ require_agent_cmd() {
     cursor|cursor/*) require_cmd cursor-agent ;;
     cursor-ide) ;; # Filesystem handoff to Cursor Composer; no CLI binary.
     copilot|copilot/*) require_cmd gh ;;
+    pi|pi/*) require_cmd pi ;;
     *) die "Internal error: unsupported agent '$agent' for command check" ;;
   esac
 }
@@ -418,6 +419,7 @@ resolve_agent_timeout() {
     antigravity|antigravity/*) agent_vars=(REPOLENS_AGENT_TIMEOUT_ANTIGRAVITY) ;;
     cursor|cursor/*|cursor-ide) agent_vars=(REPOLENS_AGENT_TIMEOUT_CURSOR) ;;
     copilot|copilot/*) agent_vars=(REPOLENS_AGENT_TIMEOUT_COPILOT) ;;
+    pi|pi/*) agent_vars=(REPOLENS_AGENT_TIMEOUT_PI) ;;
     "") ;;
     *) ;;
   esac
@@ -644,6 +646,26 @@ run_agent() {
           copilot_model_args=(--model "${agent#copilot/}")
         fi
         agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" gh copilot -- -p "$prompt" --allow-all-tools --allow-all-paths --allow-all-urls --no-ask-user --no-color -s "${copilot_model_args[@]+"${copilot_model_args[@]}"}"
+        ;;
+      pi|pi/*)
+        # pi coding agent (https://pi.dev). `-p` runs one non-interactive turn
+        # and prints only the final assistant text (plain-text path, like
+        # codex/opencode), so the DONE-streak detector reads it unchanged. pi
+        # has no tool-permission prompts, so nothing can block on closed stdin.
+        #   --no-session  keeps hundreds of lens iterations out of the user's
+        #                 pi session history.
+        #   --no-approve  ignores project-local pi resources (.pi/ extensions,
+        #                 skills, settings) of the AUDITED repo: that repo is
+        #                 untrusted input and must not inject code into the agent.
+        # pi/<model> adds `--model <model>`; pi accepts `provider/id` and an
+        # optional `:<thinking>` suffix, so e.g. pi/anthropic/claude-sonnet-4-6:high
+        # is passed through verbatim. `--` ends option parsing so a prompt that
+        # begins with a dash is never mistaken for a flag.
+        local pi_model_args=()
+        if [[ "$agent" == pi/* ]]; then
+          pi_model_args=(--model "${agent#pi/}")
+        fi
+        agent_timeout --kill-after="${kill_grace_secs}s" "${timeout_secs}s" pi -p --mode text --no-session --no-approve "${pi_model_args[@]+"${pi_model_args[@]}"}" -- "$prompt"
         ;;
       *)
         die "Internal error: unsupported agent '$agent'"
