@@ -48,6 +48,8 @@
 #   9. '~' home-path tokens are rejected whole like other unsupported
 #      characters: nothing is extracted, so both consumers fail closed even
 #      when the suffix path exists and is allowlisted.
+#  10. Citations glued together by '+' (e.g. a.sh:1+b.sh:2) are rejected whole:
+#      neither half becomes a citation for either consumer.
 #
 # No real agent, forge, or network call is performed; fixtures are plain
 # files under a temporary directory.
@@ -295,7 +297,8 @@ printf '["page.svelte"]\n' > "$SCOPE_FILE"
 for bad_path in 'src/$route/page.svelte' 'src/routes/!page.svelte' \
     'src/routes/&page.svelte' 'src/routes/?page.svelte' \
     'src/routes/*page.svelte' 'src/routes/épage.svelte' \
-    'src/routes/[page.svelte' 'src/routes/(page.svelte'; do
+    'src/routes/[page.svelte' 'src/routes/(page.svelte' \
+    'src/100%page.svelte' 'src/a#page.svelte' 'src/x=page.svelte'; do
   bad_body="The regression is at $bad_path:1"
   assert_eq "$bad_path yields no suffix citation" "" "$(repolens_extract_citations "$bad_body")"
   branch_scope_verify_body "$bad_body" >/dev/null 2>&1
@@ -307,6 +310,18 @@ done
 quoted_bad="$(repolens_extract_citations 'See `src/routes/!page.svelte:1`')"
 assert_has_line "backticks preserve punctuation in a complete path" \
   'src/routes/!page.svelte:1' "$quoted_bad"
+
+# Both files exist and are allowlisted, so only rejecting the whole '+'-glued
+# token keeps its valid-looking halves from passing either consumer.
+printf '["src/a.sh","page.svelte"]\n' > "$SCOPE_FILE"
+glued_body='See src/a.sh:1+page.svelte:2 for the fix'
+assert_eq "'+'-glued citations yield neither half" "" \
+  "$(repolens_extract_citations "$glued_body")"
+branch_scope_verify_body "$glued_body" >/dev/null 2>&1
+assert_failure "scope rejects '+'-glued citations even when both files are allowlisted" "$?"
+glued_entry="$(jq -n --arg body "$glued_body" '{body:$body}')"
+filing_verify_cluster_citations "$PROJECT_C" "$glued_entry" >/dev/null 2>&1
+assert_failure "citation check rejects '+'-glued citations even when both files exist" "$?"
 
 echo ""
 echo "=== Case 12: formatted citations remain visible to both consumers ==="
